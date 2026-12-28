@@ -1,16 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { ms, serverNow, type Phase } from './api';
 import { play } from './sound';
 
-// แนวออกแบบ (ฐานตั้ง หมุดตามขอบช่อง แสงเงาคงที่ แกนกลางนูน) ได้แรงบันดาลใจจาก SwiftFortuneWheel (MIT) เขียนใหม่ทั้งหมดบน Canvas
+// แนวออกแบบ (หมุดตามขอบช่อง แสงเงาคงที่ แกนกลางนูน) ได้แรงบันดาลใจจาก SwiftFortuneWheel (MIT) เขียนใหม่ทั้งหมดบน Canvas
 export type Seg = { id: string; label: string };
-export type WheelState = {
-  phase: Phase; settings: { color: string }; draw_id: string | null; gift_id: string | null; goal: number | null; total: number;
-  spin_at: string | null; reveal_at: string | null; wheel: Seg[]; result: unknown;
-};
+/** win คือช่องที่สุ่มได้แล้ว วงล้อแค่หมุนไปหยุดที่ช่องนั้น */
+export type Spin = { win: number; start: number; end: number; rest: number };
 
-const TAU = Math.PI * 2, W = 1080, H = 1200, CX = 540, CY = 548, R = 455;
-const seed = (id: string) => (parseInt(id.replace(/-/g, '').slice(0, 7), 16) % 1000) / 1000;
+const TAU = Math.PI * 2, W = 1080, H = 1110, CX = 540, CY = 556, R = 455;
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const mix = (a: string, b: string, t: number) => { const x = rgb(a), y = rgb(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join()})`; };
 const light = (hex: string) => { const [r, g, b] = rgb(hex); return r * 0.3 + g * 0.59 + b * 0.11 > 150; };
@@ -42,13 +38,8 @@ function paintFace(c: HTMLCanvasElement, segs: Seg[], accent: string) {
   f.restore();
 }
 
-function paintBack(c: HTMLCanvasElement, accent: string, lit: boolean) {
-  const g = c.getContext('2d')!, base = lit ? '#d9982a' : accent, dark = mix(base, '#0c1736', 0.6), mid = mix(base, '#0c1736', 0.25);
-  g.clearRect(0, 0, W, H);
-  const post = g.createLinearGradient(CX - 170, 0, CX + 170, 0);
-  post.addColorStop(0, dark); post.addColorStop(0.45, mid); post.addColorStop(1, dark);
-  g.fillStyle = post; g.beginPath(); g.moveTo(CX - 100, CY + 420); g.lineTo(CX + 100, CY + 420); g.lineTo(CX + 165, 1130); g.lineTo(CX - 165, 1130); g.fill();
-  [[300, 1112], [350, 1138], [400, 1164]].forEach(([w, y], i) => { g.fillStyle = [mid, mix(base, '#0c1736', 0.42), dark][i]; g.beginPath(); g.roundRect(CX - w, y, w * 2, 28, 6); g.fill(); });
+function paintBack(c: HTMLCanvasElement, base: string) {
+  const g = c.getContext('2d')!, dark = mix(base, '#0c1736', 0.6), mid = mix(base, '#0c1736', 0.25);
   g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 40; g.shadowOffsetY = 18;
   const rim = g.createLinearGradient(0, CY - 530, 0, CY + 530);
   rim.addColorStop(0, mix(base, '#ffffff', 0.22)); rim.addColorStop(0.5, mid); rim.addColorStop(1, dark);
@@ -72,38 +63,35 @@ function paintGloss(c: HTMLCanvasElement) {
   const cap = g.createRadialGradient(CX - 20, CY - 26, 6, CX, CY, 68);
   cap.addColorStop(0, '#3a529c'); cap.addColorStop(1, '#0c1736');
   g.beginPath(); g.arc(CX, CY, 68, 0, TAU); g.fillStyle = cap; g.fill();
-  g.font = '68px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🎁', CX, CY + 5);
 }
 
-export default function Wheel({ s, turbo, ducks }: { s: WheelState; turbo: boolean; ducks: boolean }) {
-  const cv = useRef<HTMLCanvasElement>(null), live = useRef({ s, turbo, ducks });
-  live.current = { s, turbo, ducks };
+export default function Wheel({ segs, spin, color }: { segs: Seg[]; spin: Spin | null; color: string }) {
+  const cv = useRef<HTMLCanvasElement>(null), live = useRef({ segs, spin, color });
+  live.current = { segs, spin, color };
   useEffect(() => {
     const c = cv.current!, g = c.getContext('2d')!, face = layer(), back = layer(), gloss = layer();
-    c.width = W; c.height = H; paintGloss(gloss);
-    let raf = 0, faceSig = '', backSig = '', lastSeg = -1, lastTick = 0, kick = 0, vel = 0, idle = Math.random() * TAU, prev = performance.now();
+    c.width = W; c.height = H; paintGloss(gloss); paintBack(back, live.current.color);
+    let raf = 0, faceSig = '', lastSeg = -1, lastTick = 0, kick = 0, vel = 0, idle = Math.random() * TAU, prev = performance.now();
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      const { s, turbo, ducks } = live.current, n = s.wheel.length || 1, a = TAU / n, dt = Math.min(0.05, (now - prev) / 1000); prev = now;
-      const lit = s.phase === 'spin' && s.goal !== null && s.total >= s.goal;
-      const fs = s.settings.color + s.wheel.map((w) => w.id + w.label).join() + document.fonts.check('600 20px Mitr') + document.fonts.check('500 20px Mitr'), bs = s.settings.color + lit;
-      if (fs !== faceSig) { paintFace(face, s.wheel, s.settings.color); faceSig = fs; }
-      if (bs !== backSig) { paintBack(back, s.settings.color, lit); backSig = bs; }
+      const { segs, spin, color } = live.current, n = segs.length || 1, a = TAU / n, dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+      const fs = JSON.stringify(segs) + document.fonts.check('600 20px Mitr') + document.fonts.check('500 20px Mitr');
+      if (fs !== faceSig) { paintFace(face, segs, color); faceSig = fs; }
 
       let rot = idle, spinning = false;
-      const target = s.phase === 'spin' ? s.wheel.findIndex((w) => w.id === s.gift_id) : -1;
-      if (target >= 0) {
-        const len = ms(s.reveal_at) - ms(s.spin_at), t = Math.max(0, Math.min(1, (serverNow() - ms(s.spin_at)) / len));
+      const target = spin ? spin.win : -1;
+      if (spin) {
+        const t = Math.max(0, Math.min(1, (Date.now() - spin.start) / (spin.end - spin.start)));
         // หยุดตำแหน่งใดก็ได้ภายในช่อง แต่ไม่ใกล้เส้นแบ่งเกินไป
-        const end = -Math.PI / 2 - (target + 0.15 + 0.7 * seed(s.draw_id!)) * a, turns = (turbo ? 11 : 7) * TAU;
-        rot = end - turns * Math.pow(1 - t, 3.4); spinning = t < 1; idle = end;
-      } else { idle += dt * (s.phase === 'buff' ? 0.25 : 0.1); rot = idle; }
+        const end = -Math.PI / 2 - (target + 0.15 + 0.7 * spin.rest) * a;
+        rot = end - 7 * TAU * Math.pow(1 - t, 3.4); spinning = t < 1; idle = end;
+      } else { idle += dt * 0.1; rot = idle; }
 
       const seg = Math.floor((((-Math.PI / 2 - rot) % TAU) + TAU) % TAU / a);
       if (seg !== lastSeg) {
         // หมุดชนเข็ม: เข็มกระดิกและมีเสียงติ๊ก
-        if (lastSeg >= 0 && spinning && now - lastTick > 45) { play(ducks ? 'quack' : 'tick'); lastTick = now; vel -= 9; }
+        if (lastSeg >= 0 && spinning && now - lastTick > 45) { play('tick'); lastTick = now; vel -= 9; }
         lastSeg = seg;
       }
       vel += (-kick * 420 - vel * 13) * dt; kick = Math.max(-0.55, Math.min(0.4, kick + vel * dt));
@@ -131,11 +119,11 @@ export default function Wheel({ s, turbo, ducks }: { s: WheelState; turbo: boole
       }
       g.translate(0, -512); g.rotate(kick); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 14; g.shadowOffsetY = 6;
       g.beginPath(); g.arc(0, 0, 32, Math.PI * 0.86, Math.PI * 0.14); g.lineTo(0, 100); g.closePath(); g.fillStyle = '#eef3ff'; g.fill();
-      g.shadowColor = 'transparent'; g.beginPath(); g.arc(0, 0, 14, 0, TAU); g.fillStyle = mix(s.settings.color, '#0c1736', 0.2); g.fill();
+      g.shadowColor = 'transparent'; g.beginPath(); g.arc(0, 0, 14, 0, TAU); g.fillStyle = mix(color, '#0c1736', 0.2); g.fill();
       g.restore();
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, []);
-  return <canvas ref={cv} className="wheel" role="img" aria-label="วงล้อของขวัญ" />;
+  return <canvas ref={cv} className="wheel" role="img" aria-label="วงล้อรายชื่อ" />;
 }

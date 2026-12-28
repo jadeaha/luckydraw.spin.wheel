@@ -1,31 +1,21 @@
 # luckydraw.spin.wheel
 
-วงล้อแลกของขวัญและสุ่มชื่อสำหรับงานพนักงาน (React + TypeScript + Supabase + Vercel)
+วงล้อสุ่มชื่อ ธีมน้ำเงินเข้มของ AWAY Bangkok Riverside Kene (React + TypeScript + Vite)
 
-## หน้าต่าง ๆ
+- หมุนวงล้อเพื่อสุ่มเลือกชื่อ
+- ป้อนชื่อเอง หรือสร้างรายชื่อแบบสุ่มตามจำนวน
+- กำหนดจำนวนครั้งที่หมุนต่อเนื่องกันได้
+- ลบชื่อผู้โชคดีออกจากวงล้ออัตโนมัติ
+- เก็บประวัติผู้โชคดี พร้อมปุ่มล้าง
+- มีหน้าแรกก่อนเข้าวงล้อ
 
-| ที่อยู่ | ใช้ทำอะไร |
-|---|---|
-| `/` | หน้าแรก |
-| `/?e=รหัสงาน` | มือถือพนักงาน: เลือกชื่อ ส่งบัฟ กดหมุน |
-| `/admin` | แอดมิน: รายชื่อ อนุมัติให้หมุน ตั้งค่า ผลการจับ |
-| `/screen?k=...` | จอใหญ่ เปิดจากหน้าแอดมิน |
-| `/quick` | สุ่มชื่อแบบเร็ว: หมุนหลายรอบติดกัน ลบผู้โชคดีอัตโนมัติ มีประวัติ เก็บข้อมูลในเบราว์เซอร์เครื่องนั้นเท่านั้น |
+รายชื่อและประวัติเก็บในเบราว์เซอร์ของเครื่องที่ใช้เท่านั้น ไม่มีฐานข้อมูล
 
-## เริ่มใช้งาน
-
-1. รัน `supabase/001_luckydraw_abr.sql` ในโปรเจกต์ Supabase ทุกตารางและฟังก์ชันขึ้นต้นด้วย `luckydraw_abr_`
-2. คัดลอก `.env.example` เป็น `.env` แล้วใส่ URL และ publishable key (ห้ามใช้ service role key)
-3. `npm install` แล้ว `npm run dev`
-
-บน Vercel ให้ใส่ `VITE_SUPABASE_URL` และ `VITE_SUPABASE_KEY` ใน Environment Variables
-
-สร้างงานใหม่ (เปลี่ยนรหัสผ่านก่อนรัน):
-
-```sql
-with e as (insert into luckydraw_abr_events (code, title) values ('MYCODE', 'แลกของขวัญ') returning id)
-insert into luckydraw_abr_admins (event_id, kind, secret)
-select id, 'passcode', extensions.crypt('รหัสผ่านอย่างน้อย-10-ตัว', extensions.gen_salt('bf', 8)) from e;
+```bash
+npm install
+npm run dev
 ```
 
-อย่าใส่รหัสผ่านแอดมิน รายชื่อพนักงาน หรือไฟล์ `.env` ไว้ในที่เก็บโค้ดนี้
+เวอร์ชันแลกของขวัญ (มือถือ บัฟ แอดมิน) อยู่ที่ branch `gift-exchange`
+
+แนวคิดหน้าจอได้แรงบันดาลใจจาก [tukang-spin](https://github.com/franzxml/tukang-spin) และ [SwiftFortuneWheel](https://github.com/sh-khashimov/SwiftFortuneWheel) โค้ดเขียนใหม่ทั้งหมด
