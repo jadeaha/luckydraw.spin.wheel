@@ -29,7 +29,9 @@ function paintFace(c: HTMLCanvasElement, segs: Seg[], accent: string) {
       f.translate(R - 34 - size * 0.5, 0); f.rotate(Math.PI / 2); f.textAlign = 'center'; f.font = `600 ${size}px Mitr, sans-serif`; f.fillText(seg.label, 0, 0);
       if (n <= 16) { f.font = `${size * 0.6}px sans-serif`; f.fillText('🎁', 0, size * 1.05); }
     } else {
-      f.textAlign = 'right'; f.font = `500 ${Math.max(11, Math.min(48, a * R * 0.6))}px Mitr, sans-serif`;
+      f.textAlign = 'right'; const size = Math.max(5, Math.min(48, a * R * 0.6)), font = (px: number) => { f.font = `500 ${px}px Mitr, sans-serif`; };
+      // ชื่อยาวย่อตัวอักษรก่อน แล้วค่อยตัดท้าย
+      font(size); const w = f.measureText(seg.label).width; if (w > 300) font(Math.max(Math.min(size, 24), size * 300 / w));
       let t = seg.label; while (t.length > 3 && f.measureText(t).width > 300) t = t.slice(0, -2) + '…';
       f.fillText(t, R - 30, 0);
     }
@@ -71,13 +73,13 @@ export default function Wheel({ segs, spin, color }: { segs: Seg[]; spin: Spin |
   useEffect(() => {
     const c = cv.current!, g = c.getContext('2d')!, face = layer(), back = layer(), gloss = layer();
     c.width = W; c.height = H; paintGloss(gloss); paintBack(back, live.current.color);
-    let raf = 0, faceSig = '', lastSeg = -1, lastTick = 0, kick = 0, vel = 0, idle = Math.random() * TAU, prev = performance.now();
+    let raf = 0, faceSig: Seg[] | null = null, fontSig = false, lastSeg = -1, lastTick = 0, kick = 0, vel = 0, idle = Math.random() * TAU, prev = performance.now();
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const { segs, spin, color } = live.current, n = segs.length || 1, a = TAU / n, dt = Math.min(0.05, (now - prev) / 1000); prev = now;
-      const fs = JSON.stringify(segs) + document.fonts.check('600 20px Mitr') + document.fonts.check('500 20px Mitr');
-      if (fs !== faceSig) { paintFace(face, segs, color); faceSig = fs; }
+      const fonts = document.fonts.check('600 20px Mitr') && document.fonts.check('500 20px Mitr');
+      if (segs !== faceSig || fonts !== fontSig) { paintFace(face, segs, color); faceSig = segs; fontSig = fonts; }
 
       let rot = idle, spinning = false;
       const target = spin ? spin.win : -1;
