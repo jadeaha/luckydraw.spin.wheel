@@ -48,14 +48,14 @@ function Spinner({ back }: { back: () => void }) {
   const [run, setRun] = useState<{ segs: Seg[]; spin: Spin; no: number; of: number } | null>(null);
   const [last, setLast] = useState<Win | null>(null), [batch, setBatch] = useState<Win[]>([]), [done, setDone] = useState(false);
   const [box, setBox] = useState<'import' | 'new' | 'set' | null>(null), [say, setSay] = useState(''), [old, setOld] = useState<Pick<Saved, 'text' | 'full' | 'history'> | null>(null);
-  const [conf, setConf] = useState<Conf>({ ...CONF, ...first.conf }), [stay, setStay] = useState(first.stay), [kind, setKind] = useState<'name' | 'num'>('name'), [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [starting, setStarting] = useState(false), [conf, setConf] = useState<Conf>({ ...CONF, ...first.conf }), [stay, setStay] = useState(first.stay), [kind, setKind] = useState<'name' | 'num'>('name'), [img, setImg] = useState<HTMLImageElement | null>(null);
   useEffect(() => { if (!conf.img) return; const i = new Image(); i.onload = () => setImg(i); i.src = conf.img; }, [conf.img]);
   const look = useMemo<Look>(() => (conf.look === 'img' ? { ...LOOKS.away.look, img } : (LOOKS[conf.look] ?? LOOKS.away).look), [conf.look, img]);
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({ text, full, rounds: clamp(rounds, 1), history, conf, stay })); } catch { /* โหมดส่วนตัว */ } }, [text, full, rounds, history, conf, stay]);
 
-  const names = useMemo(() => parse(text), [text]), idle = useMemo(() => toSegs(names), [names]), count = names.length ? (stay ? clamp(rounds, 1) : Math.min(clamp(rounds, 1), names.length)) : 0, busy = !!run;
+  const names = useMemo(() => parse(text), [text]), idle = useMemo(() => toSegs(names), [names]), count = names.length ? (stay ? clamp(rounds, 1) : Math.min(clamp(rounds, 1), names.length)) : 0, busy = !!run || starting;
 
   const spin = (list: string[], no: number, of: number) => {
     const win = pick(list.length), start = Date.now(), SPIN = conf.time * 1000;
@@ -69,7 +69,9 @@ function Spinner({ back }: { back: () => void }) {
       timer.current = window.setTimeout(() => (no < of ? spin(rest, no + 1, of) : setDone(true)), no < of ? HOLD : 1300);
     }, SPIN + 100);
   };
-  const start = () => { settle(); setBatch([]); void unlock().catch(() => {}).then(() => spin(names, 1, count)); };
+  const start = () => { settle(); setBatch([]); setStarting(true);
+    // เสียงมีปัญหาก็ต้องหมุนได้ รอเสียงไม่เกิน 0.4 วินาที
+    void Promise.race([unlock().catch(() => {}), new Promise((r) => setTimeout(r, 400))]).then(() => { setStarting(false); spin(names, 1, count); }); };
   const close = () => { hush(); setDone(false); setRun(null); setLast(null); };
   const settle = () => { setSay(''); setOld(null); };
   const edit = (t: string) => { settle(); setText(t); setFull(t); };
