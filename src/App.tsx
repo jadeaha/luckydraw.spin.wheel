@@ -98,7 +98,6 @@ function Spinner({ back }: { back: () => void }) {
       </div>
       <p className="say" role="status">{say ? <>{say} {old && <button onClick={undo}>เลิกทำ</button>}</> : last ? <>ผู้โชคดี <strong key={last.id}>{last.name}</strong></> : run ? 'กำลังหมุน' : names.length ? `${names.length} รายการในวงล้อ` : 'พิมพ์หรือนำเข้ารายชื่อเพื่อเริ่ม'}</p>
 
-      <button className="tune" disabled={busy} onClick={() => setBox('set')}><b>ปรับแต่ง</b> {conf.time} วินาที, {conf.look === 'img' ? 'รูปของคุณ' : LOOKS[conf.look].name}, {SPINS[conf.spin]}</button>
       <fieldset disabled={busy}>
         <div className="row"><label htmlFor="names" className="head">รายชื่อ ({names.length})</label><div className="row"><button className="gold" onClick={() => setBox('import')}>นำเข้ารายชื่อ</button><button onClick={() => setBox('new')} disabled={!text && !full && !history.length}>เริ่มรอบใหม่</button></div></div>
         <textarea id="names" rows={6} value={text} onChange={(e) => edit(e.target.value)} placeholder="บรรทัดละ 1 ชื่อหรือเบอร์" />
@@ -113,6 +112,7 @@ function Spinner({ back }: { back: () => void }) {
           <button disabled={text === full} onClick={() => { settle(); setText(full); }}>คืนชื่อที่ถูกลบ</button>
         </div>
       </fieldset>
+      <button className="tune" disabled={busy} onClick={() => setBox('set')}><b>ปรับแต่ง</b> {conf.time} วินาที, {conf.look === 'img' ? 'รูปของคุณ' : LOOKS[conf.look].name}, {SPINS[conf.spin]}</button>
 
       {history.length > 0 && (
         <section className="history">

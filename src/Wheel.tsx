@@ -8,6 +8,7 @@ export type Seg = { id: string; label: string };
 export type Spin = { win: number; start: number; end: number; rest: number };
 
 const TAU = Math.PI * 2, W = 1080, H = 1110, CX = 540, CY = 556, R = 455;
+const RAINBOW = ['#ff3434', '#ff8a1f', '#fff024', '#2fe05a', '#24b4ff', '#4a3dff', '#c74bff'];
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const mix = (a: string, b: string, t: number) => { const x = rgb(a), y = rgb(b); return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join()})`; };
 const light = (hex: string) => { const [r, g, b] = rgb(hex); return r * 0.3 + g * 0.59 + b * 0.11 > 150; };
@@ -117,10 +118,13 @@ export default function Wheel({ segs, spin, look, sound }: { segs: Seg[]; spin: 
         g.beginPath(); g.arc(x, y + 2, 9, 0, TAU); g.fillStyle = 'rgba(0,0,0,.45)'; g.fill();
         g.beginPath(); g.arc(x, y, 8, 0, TAU); g.fillStyle = '#eef3ff'; g.fill();
       }
+      // 28 ดวงตำแหน่งเดิม ขาวนวลและทองสลับกับสีรุ้ง 7 สี แล้วเลื่อนสีไปทีละดวง
+      const beat = Math.floor(now / (spinning ? 170 : 600));
       for (let i = 0; i < 28; i++) {
-        const w = ((i + 0.5) / 28) * TAU, on = (i + Math.floor(now / (spinning ? 110 : 500))) % 2 === 0, x = Math.cos(w) * 499, y = Math.sin(w) * 499;
-        if (on) { g.beginPath(); g.arc(x, y, 21, 0, TAU); g.fillStyle = 'rgba(255,225,140,.28)'; g.fill(); }
-        g.beginPath(); g.arc(x, y, 11, 0, TAU); g.fillStyle = on ? '#fffbe8' : '#c4994e'; g.fill();
+        const w = ((i + 0.5) / 28) * TAU, k = (((i - beat) % 28) + 28) % 28, x = Math.cos(w) * 499, y = Math.sin(w) * 499;
+        const col = k % 2 ? RAINBOW[(k >> 1) % 7] : k % 4 ? '#f4b942' : '#fffbe8';
+        g.globalAlpha = 0.34; g.beginPath(); g.arc(x, y, k % 4 === 2 ? 15 : 22, 0, TAU); g.fillStyle = col; g.fill(); g.globalAlpha = 1;
+        g.beginPath(); g.arc(x, y, 12, 0, TAU); g.fillStyle = col; g.fill(); g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; g.stroke();
       }
       g.translate(0, -512); g.rotate(kick); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 14; g.shadowOffsetY = 6;
       g.beginPath(); g.arc(0, 0, 32, Math.PI * 0.86, Math.PI * 0.14); g.lineTo(0, 100); g.closePath(); g.fillStyle = '#eef3ff'; g.fill();
